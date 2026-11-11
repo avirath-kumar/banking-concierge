@@ -204,10 +204,17 @@ npm --prefix frontend install
 npm --prefix frontend run build
 
 uv tool install langgraph-cli
-uv run langgraph deploy
+uv run langgraph deploy --build-arg GIT_SHA=$(git rev-parse HEAD)
 ```
 
 The deployment manifest (`langgraph.json`) registers one assistant `agent` (`src/concierge/graph.py:graph`) and one custom HTTP app (`src/concierge/app.py:app`) that mounts the built React UI at `/concierge/`.
+
+Every deploy must record the commit SHA of the source it was built from, pushed to the connected GitHub repo, so traces carry it as `revision_id` and Engine can resolve them to that code. Supply it one of two ways:
+
+- **Build argument**: pass `--build-arg GIT_SHA=<commit-sha>` to `langgraph deploy` (local image builds). The image sets `LANGCHAIN_REVISION_ID` from it.
+- **Deployment environment variable**: set `LANGCHAIN_REVISION_ID=<commit-sha>` in the deployment's environment variables (or in `.env` before `langgraph deploy`). Use this for remote and GitHub-connected builds, which do not receive build arguments; it overrides the image value.
+
+Without either, the image still builds and traces simply have no `revision_id`. The LangSmith SDK reads `LANGCHAIN_REVISION_ID` for this; a `LANGSMITH_REVISION_ID` variable is not mapped to `revision_id`.
 
 LangSmith Cloud deployments protect the default `/threads`, `/runs`, and `/assistants` endpoints with the workspace's API key. The React client supports two ways to pass the key:
 
