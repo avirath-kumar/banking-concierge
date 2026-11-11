@@ -48,6 +48,45 @@ class GraphToolLoopTests(unittest.TestCase):
         self.assertIsInstance(second_prompt[-1], ToolMessage)
         self.assertEqual(result["messages"][-1].content, expected_answer)
 
+    def test_account_number_resolves_customer_before_account_lookup(self) -> None:
+        model = Mock()
+        model.invoke.side_effect = [
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "find_customer",
+                        "args": {"account_id": "1234"},
+                        "id": "find-1",
+                        "type": "tool_call",
+                    }
+                ],
+            ),
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "account_lookup",
+                        "args": {"customer_id": "CUST-0001"},
+                        "id": "lookup-1",
+                        "type": "tool_call",
+                    }
+                ],
+            ),
+            AIMessage(content="Here is the balance."),
+        ]
+
+        with patch("concierge.graph._make_model", return_value=model):
+            result = graph.invoke(
+                {"messages": [{"role": "user", "content": "Balance on account 1234?"}]}
+            )
+
+        find_result, lookup_result = result["messages"][2], result["messages"][4]
+        self.assertEqual(find_result.status, "success")
+        self.assertIn("CUST-0001", find_result.content)
+        self.assertEqual(lookup_result.status, "success")
+        self.assertIn("1234", lookup_result.content)
+
 
 if __name__ == "__main__":
     unittest.main()

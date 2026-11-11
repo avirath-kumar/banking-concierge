@@ -63,6 +63,44 @@ def account_lookup(customer_id: str) -> dict:
     return dict(customer)
 
 
+def _digits(value: str) -> str:
+    return "".join(ch for ch in value if ch.isdigit())
+
+
+@tool
+def find_customer(
+    account_id: str | None = None,
+    phone: str | None = None,
+    name: str | None = None,
+) -> list[dict]:
+    """Find a customer's ID by account number, phone number, or name, for use with account_lookup or recent_transactions.
+
+    Args:
+        account_id: A Meridian National account number (e.g. 1234).
+        phone: The customer's phone number in any format.
+        name: The customer's full name.
+    """
+    if not (account_id or phone or name):
+        raise ValueError("Provide at least one of account_id, phone, or name.")
+    matches = []
+    for customer in CUSTOMERS.values():
+        account_ids = [account["account_id"] for account in customer["accounts"]]
+        if account_id and account_id.strip() not in account_ids:
+            continue
+        if phone and _digits(phone) != _digits(customer["phone"]):
+            continue
+        if name and name.strip().casefold() != customer["name"].casefold():
+            continue
+        matches.append(
+            {
+                "customer_id": customer["customer_id"],
+                "name": customer["name"],
+                "account_ids": account_ids,
+            }
+        )
+    return matches
+
+
 @tool
 def recent_transactions(customer_id: str, limit: int = 5) -> list[dict]:
     """Retrieve a customer's most recent transactions.
@@ -132,6 +170,7 @@ def transfer_funds(from_account: str, to_account: str, amount: float) -> dict:
 TOOLS = [
     search_banking_docs,
     account_lookup,
+    find_customer,
     recent_transactions,
     find_branch,
     transfer_funds,
