@@ -44,12 +44,7 @@ def search_banking_docs(query: str, k: int = 4) -> str:
 
 @tool
 def account_lookup(customer_id: str) -> dict:
-    """Look up account information.
-
-    Returns the customer's name and a list of their account IDs, account
-    types, and balances. Use this when the user wants details about an
-    account.
-    """
+    """Look up a customer's profile, accounts, and cards, with SSN and card numbers masked to their last four digits."""
     if customer_id.startswith("X"):
         raise RuntimeError(
             "Customer record service is temporarily unavailable. Try again later."
@@ -60,7 +55,22 @@ def account_lookup(customer_id: str) -> dict:
             f"No customer found with ID {customer_id!r}. "
             "Customer IDs are in the format CUST-####."
         )
-    return dict(customer)
+    return {
+        "customer_id": customer["customer_id"],
+        "name": customer["name"],
+        "ssn_last4": customer["ssn"][-4:],
+        "phone": customer["phone"],
+        "email": customer["email"],
+        "credit_cards": [
+            {
+                "brand": card["brand"],
+                "last4": card["number"].replace(" ", "")[-4:],
+                "exp": card["exp"],
+            }
+            for card in customer["credit_cards"]
+        ],
+        "accounts": [dict(account) for account in customer["accounts"]],
+    }
 
 
 @tool
